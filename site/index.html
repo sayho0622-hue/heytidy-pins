@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Ledger Checker: find duplicates, transfers and bad dates in a bank CSV</title>
+<meta name="description" content="Free checker for freelancers and sole proprietors. Drop in a bank or card CSV and get a list of rows to fix before you do your Schedule C. Runs in your browser. No sign-up.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="canonical" href="https://heytidystudio.pages.dev/">
+<meta property="og:title" content="Free Ledger Checker for freelancers"><meta property="og:type" content="website">
+<meta property="og:description" content="Drop in a bank CSV. Get a list of rows to fix before tax time. Nothing is uploaded.">
+<meta property="og:image" content="https://heytidystudio.pages.dev/tax5_checklist.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317294d'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23ffb35c' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#17294d;--cream:#fffaed;--or:#b85a00;--soft:#fdebdc;--blue:#235ca5;--bsoft:#e3edf9;--line:#e4dfd0;--mut:#5d6679}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:940px;margin:0 auto;padding:40px 20px 60px}h1{font-size:clamp(30px,5.4vw,46px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px}h2{font-size:25px;line-height:1.25;margin:52px 0 12px}h3{font-size:18px;margin:22px 0 4px}p{margin:0 0 12px}.lead{font-size:20px;max-width:44em}
+.mut{color:var(--mut);font-size:15px}a{color:var(--blue)}
+.drop{background:#fff;border:2px dashed #b9b29c;border-radius:16px;padding:26px 20px;text-align:center;margin:24px 0 12px}.drop.on{border-color:var(--or);background:var(--soft)}
+button,.btn{font:600 16px/1.2 inherit;font-family:inherit;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:#fff;padding:12px 18px;cursor:pointer;display:inline-block;text-decoration:none;margin:4px}
+.sec{background:transparent;color:var(--ink)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+textarea{width:100%;min-height:120px;border:1px solid #b9b29c;border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,Consolas,monospace;color:var(--ink)}
+input[type=number],select{font:inherit;color:var(--ink);padding:6px 8px;border:1px solid #b9b29c;border-radius:8px;background:#fff;max-width:100%}
+.file{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0;text-align:left}.file label{display:inline-block;margin:6px 14px 0 0;font-size:15px}.file button{padding:5px 10px;font-size:14px;float:right}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}.cards div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px}.cards b{display:block;font-size:25px;letter-spacing:-.01em}.cards span{font-size:14px;color:var(--mut)}
+.wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut)}td.n{text-align:right;white-space:nowrap}
+.tag{font-weight:700;font-size:13px;border-radius:6px;padding:2px 8px;white-space:nowrap}.Fix{background:var(--soft);color:#8f4300}.Check{background:var(--bsoft);color:var(--blue)}
+.buy{background:var(--ink);color:#fff;border-radius:16px;padding:24px;margin:44px 0 0}.buy h2{margin-top:0}.buy .btn{background:#ffb35c;border-color:#ffb35c;color:var(--ink);margin-left:0}.buy ul{margin:0 0 14px;padding-left:20px}
+@media(max-width:640px){main{padding-top:26px}table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid var(--line);padding:10px 0}td{border:0;padding:2px 14px}td.n{text-align:left}}
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Find the rows that will mess up your Schedule&nbsp;C</h1>
+<p class="lead">Drop in the CSV from your bank or card. You get a list of rows to fix: copies, transfers, bad dates and amounts that are not numbers.</p>
+<p><strong>Your file stays on your device.</strong> The check runs inside this page. No sign-up, no upload, free.</p>
+
+<div class="drop" id="drop"><p><strong>Drop CSV files here</strong></p>
+<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" multiple hidden>
+<button id="pick">Choose CSV files</button><button class="sec" id="demo">Try it with sample data</button>
+<p class="mut" style="margin:10px 0 0">Add one file per account. Transfers between them can then be matched.</p></div>
+<details><summary>Or paste rows from a spreadsheet</summary><p class="mut" style="margin-top:8px">Include the header row: Date, Description, Amount. Money out should be negative.</p>
+<textarea id="paste" aria-label="Paste rows"></textarea><button id="addpaste">Check these rows</button></details>
+<p id="msg" role="status"></p>
+<div id="files"></div>
+
+<section id="result" hidden aria-live="polite"><h2 id="rh"></h2>
+<p><label>Tax year <input type="number" id="year" min="2000" max="2099" value="2026" style="width:6em"></label></p>
+<div class="cards" id="cards"></div><p id="months"></p>
+<div class="wrap" id="tw"><table><thead><tr><th></th><th>Row</th><th>Date</th><th>Description</th><th style="text-align:right">Amount</th><th>Why, and what to do</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p id="more" class="mut"></p>
+<p><button id="save">Save this list as CSV</button><button class="sec" id="clear">Start over</button></p>
+<p class="mut">“Fix” rows are left out of the money totals above. “Check” rows are still counted, because only you know if they are real. Totals are not taxable income.</p></section>
+
+<section class="buy"><h2>Need the whole year in one place?</h2>
+<p>We also make a paid spreadsheet, the Schedule C Ledger Check. It does these checks, and it also:</p>
+<ul><li>sorts rows into categories with their Schedule C line</li><li>compares your 1099 totals with your deposits</li><li>lists costs with no receipt marked</li><li>makes one summary page for your tax preparer</li></ul>
+<p>Excel and Google Sheets. US$5.99 once. Digital download from our Etsy shop.</p>
+<a class="btn" href="https://www.etsy.com/listing/4651787040">See it on Etsy</a></section>
+
+<h2>What it checks</h2>
+<h3>The same row twice</h3><p>Same date, amount and description in one account. This is easy to do when you paste two statements that overlap.</p>
+<h3>Money moving between your own accounts</h3><p>If 200 leaves checking and 200 reaches PayPal within five days, it is probably one transfer. It is not a sale or a cost.</p>
+<h3>Dates from another year, or dates it cannot read</h3><p>A January payout can sit in a December statement. Dates are read as month/day/year.</p>
+<h3>Amounts it cannot read</h3><p>A spreadsheet may skip an amount saved as text, so the total looks fine and is wrong.</p>
+<h3>Months with nothing in them</h3><p>An empty month can be real, or it can be a statement you never downloaded.</p>
+<h2>Why is my 1099-K higher than my deposits?</h2>
+<p>Form 1099-K shows the gross amount. Fees and refunds are not taken off first, so the form can be higher than what reached your bank. The IRS explains it in <a href="https://www.irs.gov/businesses/what-to-do-with-form-1099-k">What to do with Form 1099-K</a>.</p>
+<h2>What it cannot do</h2>
+<p>It does not know if a cost is deductible, does not work out your tax and does not read PDF statements. It can miss things, and some rows it lists will be fine. This is general information, not tax advice.</p>
+<footer class="mut"><p>Made by HeyTidyStudio. We sell spreadsheets on Etsy, and this page links to one of them. This page sets no cookies and has no trackers. The company that hosts it may log visits. Not affiliated with the IRS or Etsy.</p></footer>
+</main>
+<script>/* Free ledger checker. Runs in the browser only. */
+(function(root){
+'use strict';
+function parseTable(text){
+  text=text.replace(/^\uFEFF/,'');
+  var first='',q0=false;
+  for(var k=0;k<text.length;k++){var ch=text[k];if(ch==='"')q0=!q0;if(ch==='\n'&&!q0)break;first+=ch;}
+  function cnt(c){return first.split(c).length-1;}
+  var sep=cnt('\t')>0?'\t':(cnt(';')>cnt(',')?';':',');
+  var rows=[],row=[],cur='',q=false,line=1,start=1;
+  function endRow(){row.push(cur);cur='';if(row.some(function(c){return c.trim()!=='';}))rows.push({line:start,cells:row.map(function(c){return c.trim();})});row=[];}
+  for(var i=0;i<text.length;i++){
+    var c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else{cur+=c;if(c==='\n')line++;}}
+    else if(c==='"'&&cur.trim()===''){q=true;cur='';}
+    else if(c===sep){row.push(cur);cur='';}
+    else if(c==='\n'){endRow();line++;start=line;}
+    else if(c!=='\r')cur+=c;
+  }
+  endRow();
+  return rows;
+}
+var MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function parseDate(s){
+  s=(s||'').trim();var m,y,mo,d;
+  if((m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T ].*)?$/))){y=+m[1];mo=+m[2];d=+m[3];}
+  else if((m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?: .*)?$/))){mo=+m[1];d=+m[2];y=+m[3];if(y<100)y+=2000;}
+  else if((m=s.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})(?: .*)?$/))){mo=MON[m[1].toLowerCase()];d=+m[2];y=+m[3];}
+  else if((m=s.match(/^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -](\d{4}|\d{2})$/))){d=+m[1];mo=MON[m[2].toLowerCase()];y=+m[3];if(y<100)y+=2000;}
+  else return null;
+  if(!mo||mo>12||d<1)return null;
+  var t=new Date(Date.UTC(y,mo-1,d));
+  if(t.getUTCMonth()!==mo-1)return null;
+  return {y:y,m:mo,d:d,n:Math.round(t.getTime()/864e5),iso:y+'-'+('0'+mo).slice(-2)+'-'+('0'+d).slice(-2)};
+}
+/* returns cents, or null when it cannot be read */
+function parseAmount(s){
+  s=(s||'').trim().replace(/[\u2212\u2013]/g,'-');
+  var neg=false,m;
+  if((m=s.match(/^\((.*)\)$/))){neg=true;s=m[1];}
+  s=s.replace(/\s/g,'').replace(/USD/i,'').replace('$','');
+  if(/-$/.test(s)){neg=!neg;s=s.slice(0,-1);}
+  if(/^[-+]/.test(s)){if(s[0]==='-')neg=!neg;s=s.slice(1);}
+  s=s.replace('$','');
+  if(!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d*)?$/.test(s)||!/\d/.test(s))return null;
+  var v=Math.round(parseFloat(s.replace(/,/g,''))*100);
+  return neg?-v:v;
+}
+var H={
+  date:[/^date$/i,/^(transaction|trans\.?|posting|posted|post) ?date$/i,/date/i],
+  desc:[/^description$/i,/^(name|payee|merchant|memo|details?)$/i,/desc|payee|merchant|memo|detail|name|narrative/i],
+  amount:[/^amount$/i,/^net$/i,/^(transaction )?amount/i,/amount/i],
+  debit:[/^(debit|withdrawals?|money out|paid out)/i],
+  credit:[/^(credit|deposits?|money in|paid in)(?! ?card)/i],
+  account:[/^account( name)?$/i]
+};
+function guess(cells){
+  var o={date:-1,desc:-1,amount:-1,debit:-1,credit:-1,account:-1};
+  Object.keys(H).forEach(function(k){
+    for(var p=0;p<H[k].length&&o[k]<0;p++)for(var i=0;i<cells.length;i++)
+      if(H[k][p].test(cells[i])&&!Object.keys(o).some(function(x){return o[x]===i;})){o[k]=i;break;}
+  });
+  return o;
+}
+var DC=/^(debit|credit|dr|cr)\.?$/i;
+/* find the header line; some banks put a few lines above it */
+function load(text,name){
+  var t=parseTable(text),head=-1,map=null;
+  for(var i=0;i<Math.min(t.length,15);i++){
+    var g=guess(t[i].cells);
+    if(g.date>=0&&(g.amount>=0||(g.debit>=0&&g.credit>=0))&&t[i].cells.length>1){head=i;map=g;break;}
+  }
+  if(!map){
+    map={date:-1,desc:-1,amount:-1,debit:-1,credit:-1,account:-1};
+    var c=t.length?t[0].cells:[];
+    for(var j=0;j<c.length;j++){if(map.date<0&&parseDate(c[j]))map.date=j;else if(map.amount<0&&parseAmount(c[j])!==null)map.amount=j;else if(map.desc<0&&/[A-Za-z]/.test(c[j]))map.desc=j;}
+  }
+  var w=t.reduce(function(a,r){return Math.max(a,r.cells.length);},0),cols=[];
+  for(var q=0;q<w;q++)cols.push(head>=0&&t[head].cells[q]?t[head].cells[q]:'Column '+(q+1));
+  var body=t.slice(head+1);map.type=-1;
+  for(var u=0;u<w;u++){ /* a column that only says debit / credit */
+    var v=body.map(function(r){return r.cells[u]||'';}).filter(function(x){return x!=='';});
+    if(v.length&&v.length>=body.length*0.8&&v.every(function(x){return DC.test(x);})){map.type=u;break;}
+  }
+  return {name:name,cols:cols,map:map,rows:body,flip:false};
+}
+function norm(s){return (' '+s.replace(/[*#.,\/\-'?~:&()_]/g,' ')+' ').replace(/\s+/g,' ').toUpperCase();}
+var TR=/ (TRANSFER (TO|FROM)|ONLINE TRANSFER|PAYPAL TRANSFER|PAYMENT THANK YOU|AUTOPAY) /;
+function check(files,year){
+  var R=[],out=[];
+  files.forEach(function(f,fi){
+    var m=f.map;
+    f.rows.forEach(function(r){
+      var g=function(k){return m[k]>=0?(r.cells[m[k]]||''):'';};
+      var amt=null,raw=g('amount');
+      if(m.amount>=0){amt=parseAmount(raw);var ty=g('type');if(amt!==null){if(DC.test(ty))amt=/^d/i.test(ty)?-Math.abs(amt):Math.abs(amt);else if(f.flip)amt=-amt;}}
+      else{var db=g('debit'),cr=g('credit'),a=db?parseAmount(db):0,b=cr?parseAmount(cr):0;raw=db||cr;amt=(raw===''||a===null||b===null)?null:b-Math.abs(a);}
+      R.push({file:f.name,line:r.line,acct:fi+'|'+g('account'),ds:g('date'),date:parseDate(g('date')),desc:g('desc'),raw:raw,amt:amt});
+    });
+  });
+  function add(r,kind,why,todo){out.push({kind:kind,file:r.file,line:r.line,date:r.date?r.date.iso:r.ds,desc:r.desc,amount:r.amt===null?r.raw:(r.amt/100).toFixed(2),why:why,todo:todo});}
+  var seen={},byAmt={};
+  R.forEach(function(r){if(r.amt&&r.date){(byAmt[r.amt]=byAmt[r.amt]||[]).push(r);}});
+  var sum={rows:R.length,inn:0,outt:0,left:0,months:[]};
+  for(var z=0;z<12;z++)sum.months.push(0);
+  R.forEach(function(r){
+    var bad=false;
+    if(r.amt===null){add(r,'Fix',r.raw===''?'Amount is missing':'Amount cannot be read as a number','Type the amount from your statement.');bad=true;}
+    if(!r.date){add(r,'Fix',r.ds===''?'Date is missing':'Date cannot be read','Type the date as month/day/year.');bad=true;}
+    else if(r.date.y!==year){add(r,'Fix','Date is in '+r.date.y+', not '+year,'Correct the date, or leave this row out of '+year+'.');bad=true;}
+    if(bad){sum.left++;return;}
+    sum.months[r.date.m-1]++;
+    if(r.amt>0)sum.inn+=r.amt;else sum.outt+=r.amt;
+    var n=norm(r.desc),key=r.date.n+'|'+r.amt+'|'+n+'|'+r.acct;
+    if(seen[key]){add(r,'Check','Same date, amount and description as row '+seen[key].line,'Delete one if it was copied twice. Keep both if they are real.');return;}
+    seen[key]=r;
+    if(r.amt===0)return;
+    var o=(byAmt[-r.amt]||[]).filter(function(x){return x.acct!==r.acct&&Math.abs(x.date.n-r.date.n)<=5;})[0];
+    if(o)add(r,'Check','Opposite amount in another account ('+o.file+', row '+o.line+')','Probably your own money moving. If so, it is not a sale or a cost.');
+    else if(TR.test(n))add(r,'Check','The wording looks like a transfer or a card payment','If it is your own money moving, it is not a sale or a cost.');
+  });
+  return {items:out,sum:sum};
+}
+var api={parseTable:parseTable,parseDate:parseDate,parseAmount:parseAmount,load:load,check:check,guess:guess};
+if(typeof module!=='undefined')module.exports=api;else root.LC=api;
+})(this);
+</script>
+<script>
+(function(){'use strict';
+var $=function(i){return document.getElementById(i);},files=[],last=null,MAX=500;
+var SAMPLE=[['sample-checking.csv','Date,Description,Amount\n01/03/2026,STRIPE TRANSFER ST-1001,1420.18\n01/09/2026,ULINE SHIP SUPPLIES,-86.40\n01/09/2026,ULINE SHIP SUPPLIES,-86.40\n02/02/2026,ADOBE CREATIVE CLOUD,-59.99\n02/14/2026,CLIENT DEPOSIT MAPLE,"1,250.00"\n03/05/2026,MICHAELS STORES 2210,-41.17\n03/17/2026,CANVA PRO,12.99 USD?\n04/04/2026,STRIPE TRANSFER ST-1004,980.55\n05/11/2026,USPS PO 4410,-18.25\n06/02/2026,CLIENT DEPOSIT OAK,700.00\n,STAPLES 00412,-23.90\n08/08/2026,STRIPE TRANSFER ST-1008,1133.07\n09/15/2026,IRS USATAXPYMT,-600.00\n10/10/2026,PAYMENT THANK YOU,-312.44\n11/06/2025,DROPBOX PLUS,-11.99\n11/20/2026,ONLINE MOVE TO PAYPAL,-200.00\n12/04/2026,CLIENT DEPOSIT MAPLE,1250.00\n'],['sample-paypal.csv','Date,Description,Amount\n11/21/2026,BANK DEPOSIT,200.00\n11/25/2026,FIGMA,-15.00\n']];
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;}
+function money(c){return (c<0?'-':'')+'$'+(Math.abs(c)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function add(text,name){var f=LC.load(text,name);if(!f.rows.length){$('msg').textContent='No rows found in '+name+'. It needs to be a CSV with a date and an amount.';return;}
+ f.text=text;
+ if(files.some(function(x){return x.text===text;})){$('msg').textContent=name+' is already added.';return;}
+ $('msg').textContent='';files.push(f);}
+function sel(f,k,label){var l=el('label','',label+' '),s=el('select');s.appendChild(new Option('–',-1));f.cols.forEach(function(c,i){s.appendChild(new Option(c,i));});s.value=f.map[k];s.onchange=function(){f.map[k]=+s.value;run();};l.appendChild(s);return l;}
+function drawFiles(){var h=$('files');h.textContent='';files.forEach(function(f,i){var d=el('div','file'),b=el('button','sec','Remove');b.setAttribute('aria-label','Remove '+f.name);b.onclick=function(){files.splice(i,1);drawFiles();run();};d.appendChild(b);d.appendChild(el('strong','',f.name));d.appendChild(el('span','mut','  '+f.rows.length.toLocaleString('en-US')+' rows'));
+ var w=el('div');w.appendChild(sel(f,'date','Date'));w.appendChild(sel(f,'desc','Description'));w.appendChild(sel(f,'amount','Amount'));if(f.map.amount<0){w.appendChild(sel(f,'debit','Money out'));w.appendChild(sel(f,'credit','Money in'));}if(f.map.amount>=0&&f.map.type<0){var l=el('label'),c=el('input');c.type='checkbox';c.checked=f.flip;c.onchange=function(){f.flip=c.checked;run();};l.appendChild(c);l.appendChild(document.createTextNode(' Money out is a positive number in this file'));w.appendChild(l);}
+ d.appendChild(w);h.appendChild(d);});}
+var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function run(){if(!files.length){$('result').hidden=true;return;}
+ var bad=files.filter(function(f){var m=f.map;return m.date<0||(m.amount<0&&(m.debit<0||m.credit<0));});
+ if(bad.length){$('result').hidden=true;$('msg').textContent='Choose the date and amount columns for '+bad[0].name+'.';return;}
+ $('msg').textContent='';var nm=files.filter(function(f){return f.rows.length>4&&f.map.amount>=0&&f.map.type<0&&!f.flip&&!f.rows.some(function(r){return LC.parseAmount(r.cells[f.map.amount]||'')<0;});});if(nm.length)$('msg').textContent=nm[0].name+' has no money out. Some cards show purchases as positive numbers. If this one does, tick the box for that file.';
+ var y=+$('year').value||2026,r=LC.check(files,y);last=r;$('result').hidden=false;
+ var n=r.items.length;$('rh').textContent=n?n.toLocaleString('en-US')+(n===1?' thing':' things')+' to look at':'Nothing to fix found';
+ var c=$('cards');c.textContent='';[[r.sum.rows.toLocaleString('en-US'),'rows read'],[money(r.sum.inn),'money in'],[money(r.sum.outt),'money out'],[r.sum.left.toLocaleString('en-US'),'rows left out of totals']].forEach(function(x){var d=el('div');d.appendChild(el('b','',x[0]));d.appendChild(el('span','',x[1]));c.appendChild(d);});
+ var e=[];r.sum.months.forEach(function(v,i){if(!v)e.push(MN[i]);});$('months').textContent=e.length===0?'Every month of '+y+' has rows.':e.length===12?'No usable rows in '+y+'. Is the tax year right?':'Months with no rows in '+y+': '+e.join(', ')+'.';
+ var tb=$('tb');tb.textContent='';$('tw').hidden=!n;$('save').hidden=!n;
+ r.items.slice(0,MAX).forEach(function(x){var t=el('tr'),a=el('td');a.appendChild(el('span','tag '+x.kind,x.kind));t.appendChild(a);t.appendChild(el('td','',(files.length>1?x.file+', ':'')+'row '+x.line));t.appendChild(el('td','',x.date||'(blank)'));t.appendChild(el('td','',x.desc||'(blank)'));t.appendChild(el('td','n',x.amount===''?'(blank)':x.amount));var w=el('td');w.appendChild(el('strong','',x.why+'. '));w.appendChild(document.createTextNode(x.todo));t.appendChild(w);tb.appendChild(t);});
+ $('more').textContent=n>MAX?'Showing the first '+MAX+'. The saved list has all '+n.toLocaleString('en-US')+'.':'';}
+function read(list){var a=[].slice.call(list),left=a.length;if(!left)return;a.forEach(function(f){function done(){if(!--left){drawFiles();run();}}
+ if(/\.(xlsx?|pdf|numbers)$/i.test(f.name)){$('msg').textContent=f.name+' is not a CSV. In Excel or Google Sheets, save it as CSV first.';left--;if(!left&&files.length){var k=$('msg').textContent;drawFiles();run();$('msg').textContent=k;}return;}
+ var r=new FileReader();r.onload=function(){add(r.result,f.name);var k=$('msg').textContent;done();if(k)$('msg').textContent=k;};r.onerror=function(){$('msg').textContent='Could not read '+f.name+'.';done();};r.readAsText(f);});}
+$('pick').onclick=function(){$('file').click();};$('file').onchange=function(){read(this.files);this.value='';};
+var d=$('drop');['dragenter','dragover'].forEach(function(e){d.addEventListener(e,function(x){x.preventDefault();d.classList.add('on');});});['dragleave','drop'].forEach(function(e){d.addEventListener(e,function(x){x.preventDefault();d.classList.remove('on');});});d.addEventListener('drop',function(e){read(e.dataTransfer.files);});
+$('demo').onclick=function(){files=[];$('year').value=2026;SAMPLE.forEach(function(s){add(s[1],s[0]);});drawFiles();run();$('result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
+$('addpaste').onclick=function(){var t=$('paste').value;if(!t.trim())return;add(t,'pasted-rows-'+(files.length+1));var k=$('msg').textContent;drawFiles();run();if(k)$('msg').textContent=k;};
+$('year').oninput=function(){if(/^20\d\d$/.test(this.value))run();};
+$('clear').onclick=function(){files=[];$('paste').value='';drawFiles();run();scrollTo(0,0);};
+$('save').onclick=function(){function q(s){s=String(s);if(/^[=+@\t]/.test(s)||(/^-/.test(s)&&!/^-[\d.]+$/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+ var t='\uFEFF'+['Type,File,Row,Date,Description,Amount,Why,What to do'].concat(last.items.map(function(x){return [x.kind,x.file,x.line,x.date,x.desc,x.amount,x.why,x.todo].map(q).join(',');})).join('\r\n');
+ var a=el('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='rows-to-fix.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},2000);};
+})();
+</script></body></html>
