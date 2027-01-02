@@ -15,7 +15,7 @@
 main{max-width:940px;margin:0 auto;padding:40px 20px 60px}h1{font-size:clamp(30px,5.4vw,46px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px}h2{font-size:25px;line-height:1.25;margin:52px 0 12px}h3{font-size:18px;margin:22px 0 4px}p{margin:0 0 12px}.lead{font-size:20px;max-width:44em}
 .mut{color:var(--mut);font-size:15px}a{color:var(--blue)}
 .drop{background:#fff;border:2px dashed #b9b29c;border-radius:16px;padding:26px 20px;text-align:center;margin:24px 0 12px}.drop.on{border-color:var(--or);background:var(--soft)}
-button,.btn{font:600 16px/1.2 inherit;font-family:inherit;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:#fff;padding:12px 18px;cursor:pointer;display:inline-block;text-decoration:none;margin:4px}
+button,.btn{font-family:inherit;font-weight:600;font-size:16px;line-height:1.2;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:#fff;padding:12px 18px;cursor:pointer;display:inline-block;text-decoration:none;margin:4px}
 .sec{background:transparent;color:var(--ink)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 textarea{width:100%;min-height:120px;border:1px solid #b9b29c;border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,Consolas,monospace;color:var(--ink)}
 input[type=number],select{font:inherit;color:var(--ink);padding:6px 8px;border:1px solid #b9b29c;border-radius:8px;background:#fff;max-width:100%}
@@ -70,7 +70,7 @@ footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px}[hidden
 (function(root){
 'use strict';
 function parseTable(text){
-  text=text.replace(/^\uFEFF/,'');
+  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   var first='',q0=false;
   for(var k=0;k<text.length;k++){var ch=text[k];if(ch==='"')q0=!q0;if(ch==='\n'&&!q0)break;first+=ch;}
   function cnt(c){return first.split(c).length-1;}
@@ -105,6 +105,7 @@ function parseDate(s){
 function parseAmount(s){
   s=(s||'').trim().replace(/[\u2212\u2013]/g,'-');
   var neg=false,m;
+  if((m=s.match(/^(.*\d.*?)\s*(CR|DR)\.?$/i))){var z=parseAmount(m[1]);return z===null?null:(/^d/i.test(m[2])?-Math.abs(z):Math.abs(z));}
   if((m=s.match(/^\((.*)\)$/))){neg=true;s=m[1];}
   s=s.replace(/\s/g,'').replace(/USD/i,'').replace('$','');
   if(/-$/.test(s)){neg=!neg;s=s.slice(0,-1);}
@@ -124,7 +125,12 @@ var H={
 };
 function guess(cells){
   var o={date:-1,desc:-1,amount:-1,debit:-1,credit:-1,account:-1};
+  /* money out + money in columns win over a single amount column */
+  var D=/\b(debits?|withdrawals?|money out|paid out)\b/i,C=/\b(credits?|deposits?|money in|paid in)\b/i,di=-1,ci=-1;
+  cells.forEach(function(c,i){var x=D.test(c),y=C.test(c);if(/\b(card|date|type|account|description|method)\b/i.test(c)||x===y)return;if(x&&di<0)di=i;if(y&&ci<0)ci=i;});
+  var pair=di>=0&&ci>=0;if(pair){o.debit=di;o.credit=ci;}
   Object.keys(H).forEach(function(k){
+    if(pair&&k==='amount')return;
     for(var p=0;p<H[k].length&&o[k]<0;p++)for(var i=0;i<cells.length;i++)
       if(H[k][p].test(cells[i])&&!Object.keys(o).some(function(x){return o[x]===i;})){o[k]=i;break;}
   });
@@ -140,8 +146,12 @@ function load(text,name){
   }
   if(!map){
     map={date:-1,desc:-1,amount:-1,debit:-1,credit:-1,account:-1};
-    var c=t.length?t[0].cells:[];
-    for(var j=0;j<c.length;j++){if(map.date<0&&parseDate(c[j]))map.date=j;else if(map.amount<0&&parseAmount(c[j])!==null)map.amount=j;else if(map.desc<0&&/[A-Za-z]/.test(c[j]))map.desc=j;}
+    /* no header: score each column over the first rows */
+    var s=t.slice(0,200),wd=s.reduce(function(x,r){return Math.max(x,r.cells.length);},0),best=[0,0,0];
+    for(var j=0;j<wd;j++){var nd=0,na=0,nt=0;s.forEach(function(r){var v=r.cells[j]||'';if(parseDate(v))nd++;else if(parseAmount(v)!==null)na+=/[.$(]|^-|-$/.test(v)?3:1;else if(/[A-Za-z]/.test(v))nt+=Math.min(v.length,40);});
+      if(nd>best[0]){best[0]=nd;map.date=j;}else if(na>best[1]&&na>=nd){best[1]=na;map.amount=j;}
+      if(nt>best[2]){best[2]=nt;map.desc=j;}}
+    if(map.desc===map.amount||map.desc===map.date)map.desc=-1;
   }
   var w=t.reduce(function(a,r){return Math.max(a,r.cells.length);},0),cols=[];
   for(var q=0;q<w;q++)cols.push(head>=0&&t[head].cells[q]?t[head].cells[q]:'Column '+(q+1));
